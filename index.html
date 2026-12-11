@@ -37,12 +37,19 @@ h1{font:600 clamp(22px,3vw,32px)/1.05 Fraunces,Georgia,serif;margin:0;letter-spa
   <div id="srch"><input id="q" type="search" placeholder="Search 7,000 entries" autocomplete="off" aria-label="Search entries"><ul id="res" role="listbox"></ul></div>
 </header>
 <style>
-#bar{display:flex;gap:8px;align-items:center;padding:8px max(16px,2vw);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;flex:none}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(16px,2vw);border-bottom:1px solid var(--line);flex:none}
+.grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#more{display:none}
+@media (max-width:760px){#more{display:block}#bar:not(.open) .fx{display:none}#bar .sep{display:none}}
 #bar>*{flex:none}
+#bar>.chips{flex:1 1 100%;min-width:0}
+#bar>.grp{flex:0 1 auto;max-width:100%;min-width:0}
+#bar select{max-width:100%;min-width:0}
+@media (max-width:760px){#pp{flex:1 1 140px}}
 #bar label{font-size:13px;color:var(--mute);white-space:nowrap}
 #bar select,#bar input{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
 #bar input{width:92px}
-.chips{display:flex;gap:6px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{height:32px;border-radius:16px;border:1px solid var(--line);background:var(--bg);padding:0 11px;font-size:13px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .chip[aria-pressed=false]{opacity:.42;text-decoration:line-through}
@@ -50,18 +57,16 @@ h1{font:600 clamp(22px,3vw,32px)/1.05 Fraunces,Georgia,serif;margin:0;letter-spa
 .sep{width:1px;height:26px;background:var(--line);flex:none}
 </style>
 <div id="bar">
-  <label for="lvl">Show</label>
+  <div class="grp"><label for="lvl">Show</label>
   <select id="lvl"><option value="3">All entries</option><option value="2">Hide minor detail</option><option value="1">Turning points only</option></select>
   <label for="pp">Focus on</label>
   <select id="pp"><option value="">Everything</option></select>
-  <select id="mode" aria-label="How to show the focus"><option value="only">Show only these</option><option value="hl">Highlight in context</option></select>
-  <span class="sep"></span>
-  <div class="chips" id="tchips" aria-label="Topics"></div>
-  <span class="sep"></span>
-  <div class="chips" id="cchips" aria-label="Continents"></div>
-  <span class="sep"></span>
-  <label for="yr">Go to year</label><input id="yr" type="number" placeholder="e.g. 1492" inputmode="numeric">
+  <select id="mode" aria-label="How to show the focus"><option value="only">Show only these</option><option value="hl">Highlight in context</option></select></div>
+  <div class="grp"><label for="yr">Go to year</label><input id="yr" type="number" placeholder="e.g. 1492" inputmode="numeric">
   <button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="reset">Whole timeline</button>
+  <button class="btn" id="more" aria-expanded="false">Topics &amp; places ▾</button></div>
+  <div class="chips fx" id="tchips" aria-label="Topics"></div>
+  <div class="chips fx" id="cchips" aria-label="Continents"></div>
 </div>
 <style>
 main{flex:1;position:relative;display:flex;min-height:0}
@@ -127,6 +132,7 @@ $('lvl').onchange=e=>{st.lvl=+e.target.value;save();draw();};
 const toMatch=()=>{if(!hlOn()){sy=0;draw();return;}layout();let best=Infinity;for(const [e,y] of layoutY){if(y<best&&match(e)&&U(e.e)>=v0&&U(e.s)<=v1)best=y;}
   if(best===Infinity)for(const [e,y] of layoutY){if(y<best&&match(e))best=y;}if(best<Infinity)sy=Math.max(0,best-60);draw();};
 $('pp').onchange=e=>{st.pp=e.target.value;sync();save();toMatch();};
+$('more').onclick=()=>{const o=$('bar').classList.toggle('open');$('more').setAttribute('aria-expanded',o);$('more').textContent='Topics & places '+(o?'▴':'▾');requestAnimationFrame(resize);};
 $('mode').onchange=e=>{st.mode=e.target.value;save();toMatch();};
 const zoomAt=(f,px)=>{const u=v0+(px-G)/(W-G)*(v1-v0);let n0=u-(u-v0)*f,n1=u+(v1-u)*f;const minR=3;if(n1-n0<minR){const m=(n0+n1)/2;n0=m-minR/2;n1=m+minR/2;}if(n1-n0>UMAX){n0=0;n1=UMAX;}if(n0<0){n1-=n0;n0=0;}if(n1>UMAX){n0-=n1-UMAX;n1=UMAX;}v0=Math.max(0,n0);v1=Math.min(UMAX,n1);draw();};
 $('zin').onclick=()=>zoomAt(.5,(W+G)/2);$('zout').onclick=()=>zoomAt(2,(W+G)/2);
