@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World history timeline</title>
+<meta name="claude:search" content="An interactive, zoomable timeline of world history with about 7,000 events, reigns, lives and periods arranged by region from the Stone Age to 2026. Pan and zoom across time, filter by importance, topic, continent, people or theme, search for an entry and read its description with a link to Wikipedia. It works like a horizontal chart of history, a chronology wall chart or a Gantt chart of the past.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121719);--ink:light-dark(#14191b,#e9eef0);--mute:light-dark(#5b666b,#98a4a9);--line:light-dark(#e3e7e9,#283134);--soft:light-dark(#f3f5f6,#1b2225);--band:#0e3b43;--bandInk:#f4fbfb;--acc:#ff6b4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:var(--bandInk);padding:10px max(16px,2vw) 10px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+h1{font:600 clamp(22px,3vw,32px)/1.05 Fraunces,Georgia,serif;margin:0;letter-spacing:-.01em}
+#count{font-size:13px;opacity:.8;white-space:nowrap}
+#srch{position:relative;flex:1 1 220px;max-width:420px;margin-left:auto}
+#q{width:100%;height:40px;border-radius:20px;border:0;padding:0 16px;font-size:16px;background:#fff;color:#14191b}
+#res{position:absolute;z-index:20;left:0;right:0;top:44px;margin:0;padding:4px 0;list-style:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#res:empty{display:none}
+#res li{padding:8px 14px;cursor:pointer}
+#res li:hover,#res li.on{background:var(--soft)}
+#res small{display:block;color:var(--mute);font-size:13px}
+</style>
+<header>
+  <h1>World history timeline</h1>
+  <span id="count">Loading…</span>
+  <div id="srch"><input id="q" type="search" placeholder="Search 7,000 entries" autocomplete="off" aria-label="Search entries"><ul id="res" role="listbox"></ul></div>
+</header>
+<style>
+#bar{display:flex;gap:8px;align-items:center;padding:8px max(16px,2vw);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;flex:none}
+#bar>*{flex:none}
+#bar label{font-size:13px;color:var(--mute);white-space:nowrap}
+#bar select,#bar input{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px}
+#bar input{width:92px}
+.chips{display:flex;gap:6px;flex:none}
+.chip{height:32px;border-radius:16px;border:1px solid var(--line);background:var(--bg);padding:0 11px;font-size:13px;white-space:nowrap;cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=false]{opacity:.42;text-decoration:line-through}
+.btn{height:36px;min-width:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;padding:0 10px;font-size:14px;white-space:nowrap}
+.sep{width:1px;height:26px;background:var(--line);flex:none}
+</style>
+<div id="bar">
+  <label for="lvl">Show</label>
+  <select id="lvl"><option value="3">All entries</option><option value="2">Hide minor detail</option><option value="1">Turning points only</option></select>
+  <label for="pp">Focus on</label>
+  <select id="pp"><option value="">Everything</option></select>
+  <select id="mode" aria-label="How to show the focus"><option value="only">Show only these</option><option value="hl">Highlight in context</option></select>
+  <span class="sep"></span>
+  <div class="chips" id="tchips" aria-label="Topics"></div>
+  <span class="sep"></span>
+  <div class="chips" id="cchips" aria-label="Continents"></div>
+  <span class="sep"></span>
+  <label for="yr">Go to year</label><input id="yr" type="number" placeholder="e.g. 1492" inputmode="numeric">
+  <button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="reset">Whole timeline</button>
+</div>
+<style>
+main{flex:1;position:relative;display:flex;min-height:0}
+#wrap{flex:1;position:relative;min-height:0;touch-action:none;cursor:grab}
+#wrap.drag{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;max-width:280px;display:none;z-index:5}
+#hint{position:absolute;right:12px;bottom:10px;font-size:13px;color:var(--mute);background:var(--bg);padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+aside{width:340px;flex:none;border-left:1px solid var(--line);padding:18px 20px 24px;overflow:auto;background:var(--bg)}
+aside[hidden]{display:none}
+aside h2{font:600 24px/1.15 Fraunces,Georgia,serif;margin:4px 0 6px}
+aside .when{font-weight:600}
+aside .meta{color:var(--mute);font-size:14px;margin:6px 0 12px}
+aside p{margin:0 0 14px;font-size:16px}
+aside a{color:var(--acc);font-weight:600}
+.tag{display:inline-block;font-size:13px;border-radius:12px;padding:2px 9px;margin:0 6px 6px 0;background:var(--soft)}
+#close{float:right;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;width:44px;height:44px;margin:-10px -12px 0 0}
+@media (max-width:760px){main{flex-direction:column}aside{width:auto;max-height:46%;border-left:0;border-top:1px solid var(--line)}#hint{display:none}}
+</style>
+<main>
+  <div id="wrap" tabindex="0" aria-label="Timeline. Drag to pan, pinch or Ctrl and scroll to zoom, arrow keys to move."><canvas id="cv"></canvas><div id="tip"></div><div id="hint">Drag to pan · pinch or Ctrl + scroll to zoom · orange ticks mark where the time scale stretches</div></div>
+  <aside id="det" hidden aria-live="polite"><button id="close" aria-label="Close details">×</button><div id="dbody"></div></aside>
+</main>
+<script>
+{
+const META = {"regions": [["GLO", "Global", "Global"], ["EUR", "Europe-wide", "Europe"], ["BRI", "Britain", "Europe"], ["IRL", "Ireland", "Europe"], ["FRA", "France", "Europe"], ["IBE", "Spain & Portugal", "Europe"], ["ITA", "Italy & Rome", "Europe"], ["GER", "Germany, Austria & Switzerland", "Europe"], ["LSC", "Low Countries & Scandinavia", "Europe"], ["GRE", "Greece & the Balkans", "Europe"], ["EEU", "Central & Eastern Europe", "Europe"], ["RUS", "Russia & the Soviet Union", "Europe"], ["CAU", "Caucasus", "Europe"], ["MES", "Mesopotamia & Iraq", "Middle East & North Africa"], ["IRN", "Iran (Persia)", "Middle East & North Africa"], ["LEV", "Levant", "Middle East & North Africa"], ["ANA", "Anatolia & Turkey", "Middle East & North Africa"], ["ARA", "Arabia & the caliphates", "Middle East & North Africa"], ["EGY", "Egypt", "Middle East & North Africa"], ["MAG", "Maghreb", "Middle East & North Africa"], ["AFR", "Africa-wide", "Sub-Saharan Africa"], ["WAF", "West Africa", "Sub-Saharan Africa"], ["HOA", "Nubia, Sudan & the Horn", "Sub-Saharan Africa"], ["EAF", "East Africa & the Swahili coast", "Sub-Saharan Africa"], ["CAF", "Central Africa", "Sub-Saharan Africa"], ["SAF", "Southern Africa", "Sub-Saharan Africa"], ["CAS", "Central Asia & the steppe", "South & Central Asia"], ["SAS", "South Asia", "South & Central Asia"], ["CHN", "China", "East & Southeast Asia"], ["KOR", "Korea", "East & Southeast Asia"], ["JPN", "Japan", "East & Southeast Asia"], ["THA", "Thailand & Burma", "East & Southeast Asia"], ["VNM", "Vietnam", "East & Southeast Asia"], ["CLA", "Cambodia & Laos", "East & Southeast Asia"], ["ISE", "Maritime Southeast Asia", "East & Southeast Asia"], ["NAI", "Indigenous North America", "Americas"], ["USA", "United States", "Americas"], ["CAN", "Canada", "Americas"], ["MEX", "Mexico & Central America", "Americas"], ["CAR", "Caribbean", "Americas"], ["SAM", "South America", "Americas"], ["AUS", "Australia", "Oceania"], ["NZL", "New Zealand", "Oceania"], ["PAC", "Pacific Islands", "Oceania"]], "topics": [["POL", "Politics & states", 0], ["WAR", "Wars & conflicts", 1], ["SOC", "Social movements & reform", 2], ["PHI", "Philosophy", 3], ["REL", "Religion", 3], ["EDU", "Education & universities", 3], ["LAN", "Language & writing systems", 3], ["LIT", "Literature", 4], ["ART", "Painting & sculpture", 4], ["ARC", "Architecture", 4], ["MUS", "Music", 4], ["THE", "Theatre, film & photography", 4], ["FAS", "Clothing, textiles & fashion", 4], ["SPO", "Sport & games", 4], ["MAT", "Mathematics", 5], ["AST", "Astronomy & physics", 5], ["CHE", "Chemistry, biology & Earth sciences", 5], ["MED", "Medicine", 5], ["PSY", "Psychology & mental health", 5], ["TEC", "Inventions & engineering", 5], ["COM", "Computing & communications", 5], ["AGR", "Farming & domestication", 6], ["FOO", "Food & cuisine", 6], ["DIS", "Famine, plague & disease", 6], ["ENV", "Climate & environment", 6], ["EXP", "Exploration", 7], ["SPA", "Space", 7], ["TRD", "Trade", 7], ["ECO", "Money, economics & finance", 7]], "groups": ["Politics & states", "Wars & conflict", "Social movements & reform", "Ideas, religion & education", "Arts, culture & sport", "Science & technology", "Food, farming & environment", "Exploration, trade & economy"]};
+const GC = {light:['#4f5f78','#c8372d','#c2255c','#6f42c1','#d9480f','#1971c2','#2b8a3e','#0b7285'],
+            dark:['#a3b1c9','#ff8a80','#f783ac','#b197fc','#ffa94d','#74c0fc','#8ce99a','#66d9e8']};
+const ZONES=[[-50000,-10000,2500],[-10000,-3500,100],[-3500,-1000,25],[-1000,1500,10],[1500,1900,5],[1900,2027,1]];
+const UZ=[];{let a=0;for(const [s,e,st] of ZONES){UZ.push(a);a+=(e-s)/st;}UZ.push(a);}
+const UMAX=UZ[UZ.length-1];
+const U=y=>{y=Math.max(-50000,Math.min(2027,y));for(let i=0;i<ZONES.length;i++){const [s,e,st]=ZONES[i];if(y<e||i===ZONES.length-1)return UZ[i]+(y-s)/st;}};
+const YOF=u=>{for(let i=0;i<ZONES.length;i++){if(u<UZ[i+1]||i===ZONES.length-1){const [s,,st]=ZONES[i];return s+(u-UZ[i])*st;}}};
+const fmt=y=>y<0?(-y>=10000?(-y).toLocaleString('en')+' BC':(-y)+' BC'):(y<1000?'AD '+y:String(y));
+const span=e=>{const c=e.ap?'c. ':'';if(e.e===e.s)return c+fmt(e.s);if(e.s<0&&e.e<0)return c+(-e.s).toLocaleString('en')+'–'+(-e.e).toLocaleString('en')+' BC';return c+fmt(e.s)+' – '+fmt(e.e);};
+const TYPE={P:'Period',R:'Reign',L:'Life',E:'Event'};
+const RN={},RC={};META.regions.forEach(([c,n,k])=>{RN[c]=n;RC[c]=k;});
+const TN={},TG={};META.topics.forEach(([c,n,g])=>{TN[c]=n;TG[c]=g;});
+const CONTS=[...new Set(META.regions.map(r=>r[2]))];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),wrap=$('wrap'),tip=$('tip');
+let ITEMS=[],RIB=[],dark=false,cols=GC.light,css={};
+const st={lvl:3,pp:'',mode:'only',off:new Set(),coff:new Set()};
+try{const s=JSON.parse(localStorage.getItem('wht')||'{}');if(s.lvl)st.lvl=s.lvl;if(s.pp)st.pp=/^(g|n|n\+|p):/.test(s.pp)?s.pp:'p:'+s.pp;if(s.mode)st.mode=s.mode;(s.off||[]).forEach(x=>st.off.add(x));(s.coff||[]).forEach(x=>st.coff.add(x));}catch(e){}
+const save=()=>{try{localStorage.setItem('wht',JSON.stringify({lvl:st.lvl,pp:st.pp,mode:st.mode,off:[...st.off],coff:[...st.coff]}));}catch(e){}};
+let W=0,H=0,dpr=1,G=170;
+const ROW=18,AX=26,RIBH=18,TOP=AX+RIBH;
+let v0=0,v1=UMAX,sy=0,content=0,sel=null,flash=null,hits=[],layoutY=new Map(),pend=null;
+
+function theme(){const t=document.documentElement.dataset.theme;dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;cols=dark?GC.dark:GC.light;
+  const cs=getComputedStyle(document.body);css={bg:cs.backgroundColor,ink:cs.color,mute:getComputedStyle($('count')).color};
+  css.mute=dark?'#98a4a9':'#5b666b';css.line=dark?'#283134':'#e3e7e9';css.soft=dark?'#1b2225':'#f3f5f6';css.gut=dark?'#172023':'#f6f8f8';draw();}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+
+// ---- controls ----
+const tch=$('tchips');tch.innerHTML=META.groups.map((g,i)=>`<button class="chip" data-g="${i}" aria-pressed="true" style="--c:${GC.light[i]}"><i></i>${g}</button>`).join('');
+const cch=$('cchips');cch.innerHTML=CONTS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="true">${c}</button>`).join('');
+const sync=()=>{tch.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',!st.off.has(+b.dataset.g)));cch.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',!st.coff.has(b.dataset.c)));$('lvl').value=st.lvl;$('pp').value=st.pp;$('mode').value=st.mode;$('mode').disabled=!st.pp;};
+tch.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const g=+b.dataset.g;st.off.has(g)?st.off.delete(g):st.off.add(g);sync();save();draw();};
+cch.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const c=b.dataset.c;st.coff.has(c)?st.coff.delete(c):st.coff.add(c);sync();save();draw();};
+$('lvl').onchange=e=>{st.lvl=+e.target.value;save();draw();};
+const toMatch=()=>{if(!hlOn()){sy=0;draw();return;}layout();let best=Infinity;for(const [e,y] of layoutY){if(y<best&&match(e)&&U(e.e)>=v0&&U(e.s)<=v1)best=y;}
+  if(best===Infinity)for(const [e,y] of layoutY){if(y<best&&match(e))best=y;}if(best<Infinity)sy=Math.max(0,best-60);draw();};
+$('pp').onchange=e=>{st.pp=e.target.value;sync();save();toMatch();};
+$('mode').onchange=e=>{st.mode=e.target.value;save();toMatch();};
+const zoomAt=(f,px)=>{const u=v0+(px-G)/(W-G)*(v1-v0);let n0=u-(u-v0)*f,n1=u+(v1-u)*f;const minR=3;if(n1-n0<minR){const m=(n0+n1)/2;n0=m-minR/2;n1=m+minR/2;}if(n1-n0>UMAX){n0=0;n1=UMAX;}if(n0<0){n1-=n0;n0=0;}if(n1>UMAX){n0-=n1-UMAX;n1=UMAX;}v0=Math.max(0,n0);v1=Math.min(UMAX,n1);draw();};
+$('zin').onclick=()=>zoomAt(.5,(W+G)/2);$('zout').onclick=()=>zoomAt(2,(W+G)/2);
+$('reset').onclick=()=>{v0=0;v1=UMAX;sy=0;draw();};
+const goYear=(y,spanYears)=>{const u=U(y),h=(U(y+spanYears/2)-U(y-spanYears/2))/2||5;v0=Math.max(0,u-h);v1=Math.min(UMAX,u+h);draw();};
+$('yr').onchange=e=>{const y=parseInt(e.target.value,10);if(!isNaN(y))goYear(y,y<-3500?4000:y<1000?300:80);};
+
+// ---- data ----
+const match=e=>{const f=st.pp;if(!f)return true;const i=f.indexOf(':'),k=f.slice(0,i),v=f.slice(i+1);
+  if(k==='g')return TG[e.t]===+v;if(k==='n')return e.na.includes(v);if(k==='n+')return e.na.includes(v)||e.na.includes('Britain-wide');return e.pp.includes(v);};
+const hlOn=()=>!!st.pp&&st.mode==='hl';
+const vis=e=>e.lv<=st.lvl&&!st.off.has(TG[e.t])&&!st.coff.has(RC[e.r])&&(hlOn()||match(e));
+const wcache=new Map();
+const tw=(s,b)=>{const k=(b?'b':'')+s;let w=wcache.get(k);if(w===undefined){ctx.font=(b?'600 ':'')+'12px "IBM Plex Sans",system-ui,sans-serif';w=ctx.measureText(s).width;wcache.set(k,w);}return w;};
+const X=u=>G+(u-v0)/(v1-v0)*(W-G);
+
+function layout(){ // returns region blocks with lanes, in px for current zoom
+  const out=[];let y=0,lastC=null,n=0,nm=0;layoutY=new Map();
+  const byR=new Map();for(const e of ITEMS){if(!byR.has(e.r))byR.set(e.r,[]);byR.get(e.r).push(e);}
+  for(const [code,name,cont] of META.regions){
+    if(st.coff.has(cont))continue;const all=byR.get(code)||[];
+    const shown=all.filter(e=>e.fx!=='era'&&vis(e));
+    const eras=st.pp&&!hlOn()?[]:all.filter(e=>e.fx==='era');
+    if(!shown.length&&!eras.length)continue;
+    if(cont!==lastC){out.push({head:cont,y,h:20});y+=20;lastC=cont;}
+    const blk={code,name,y,bands:[]};
+    if(eras.length){const s=[...eras].sort((a,b)=>a.s-b.s),pl=[];for(const e of s){const a=U(e.s);if(pl.length&&pl[pl.length-1].b>a)pl[pl.length-1].b=a;pl.push({e,a,b:U(e.e)});}
+      blk.bands.push({label:'Eras',era:true,y,h:ROW,items:pl.filter(p=>p.b>p.a).map(p=>({e:p.e,lane:0,a:p.a,b:p.b}))});y+=ROW;}
+    const rul=shown.filter(e=>e.fx==='rul'||e.fx==='gov'||e.fx==='pope'),rest=shown.filter(e=>!e.fx);
+    for(const [label,list] of [['Rulers & leaders',rul],['Everything else',rest]]){
+      if(!list.length)continue;const lanes=[],pl=[];
+      for(const e of list){const a=U(e.s),b=U(e.e+(e.e>e.s||e.ty==='E'?0:1));const x0=X(a),x1=e.ty==='E'?x0:X(Math.max(b,a+.0001));
+        const lbl=(e.ty==='E'?11:0)+(e.pe?10:0)+tw(e.ti,e.lv===1||e.ty==='P')+10;
+        const reach=Math.max(x1,Math.max(x0,G)+lbl);let li=lanes.findIndex(r=>r<x0-2);if(li<0){lanes.push(reach);li=lanes.length-1;}else lanes[li]=reach;pl.push({e,lane:li,a,b});n++;if(hlOn()&&match(e))nm++;}
+      const h=Math.max(1,lanes.length)*ROW;for(const p of pl)layoutY.set(p.e,y+p.lane*ROW);
+      blk.bands.push({label,y,h,items:pl});y+=h;}
+    blk.h=y-blk.y;y+=6;out.push(blk);}
+  content=y;$('count').textContent=hlOn()?`${nm.toLocaleString('en')} highlighted among ${n.toLocaleString('en')} entries`:`Showing ${n.toLocaleString('en')} of ${ITEMS.length.toLocaleString('en')} entries`;return out;}
+
+function ticks(){const res=[],pos=[];const ya=YOF(v0),yb=YOF(v1);
+  for(const s of [10000,5000,2000,1000,500,200,100,50,20,10,5,2,1]){const k0=Math.ceil(ya/s),k1=Math.floor(yb/s);if(k1-k0>3000)continue;
+    for(let k=k0;k<=k1;k++){const y=k*s;if(y===0)continue;const x=X(U(y));if(x<G||x>W)continue;if(pos.every(p=>Math.abs(p-x)>=74)){pos.push(x);res.push([y,x]);}}}
+  return res;}
+
+function draw(){if(!W||!ITEMS.length){drawLoading();return;}
+  const blocks=layout();const HL=hlOn();sy=Math.max(0,Math.min(sy,Math.max(0,content-(H-TOP)+40)));
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=css.bg;ctx.fillRect(0,0,W,H);hits=[];
+  const tk=ticks();
+  // grid lines
+  ctx.fillStyle=css.line;for(const [,x] of tk)ctx.fillRect(Math.round(x),TOP,1,H-TOP);
+  ctx.save();ctx.beginPath();ctx.rect(0,TOP,W,H-TOP);ctx.clip();
+  for(const b of blocks){const by=TOP+b.y-sy;if(by>H||by+(b.h||20)<TOP)continue;
+    if(b.head){ctx.fillStyle=dark?'#0b2a30':'#0e3b43';ctx.fillRect(0,by,W,b.h);ctx.fillStyle='#f4fbfb';ctx.font='600 12px "IBM Plex Sans",system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(b.head.toUpperCase(),12,by+b.h/2+1);continue;}
+    for(const band of b.bands){const yb=TOP+band.y-sy;if(yb>H||yb+band.h<TOP)continue;
+      ctx.fillStyle=css.line;ctx.fillRect(G,yb+band.h,W-G,1);
+      for(const p of band.items){const e=p.e,y=yb+p.lane*ROW;if(y>H||y+ROW<TOP)continue;
+        let x0=X(p.a),x1=X(p.b);if(e.ty==='E')x1=x0;if(x1<G-400||x0>W)continue;
+        const c=band.era?(dark?'#3a4549':'#d5dbde'):cols[TG[e.t]];
+        const on=sel===e||flash===e;const A=(HL&&!band.era&&!match(e))?.14:1;ctx.globalAlpha=A;
+        if(band.era){ctx.fillStyle=c;ctx.globalAlpha=(p.e.s%2?1:.75);ctx.fillRect(Math.max(G,x0),y+2,Math.max(1,x1-Math.max(G,x0)-1),ROW-3);ctx.globalAlpha=1;}
+        else if(e.ty==='P'||e.ty==='R'){ctx.fillStyle=c;ctx.globalAlpha=A*(e.ty==='P'?(dark?.30:.20):(dark?.48:.36));ctx.fillRect(Math.max(G,x0),y+2,Math.max(2,x1-Math.max(G,x0)),ROW-4);ctx.globalAlpha=A;if(x0>=G){ctx.fillRect(x0,y+2,2,ROW-4);}}
+        else if(e.ty==='L'){ctx.fillStyle=c;ctx.fillRect(Math.max(G,x0),y+ROW-4,Math.max(2,x1-Math.max(G,x0)),2);}
+        else {ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x0,y+4);ctx.lineTo(x0+5,y+9);ctx.lineTo(x0,y+14);ctx.lineTo(x0-5,y+9);ctx.closePath();ctx.fill();}
+        if(on){ctx.strokeStyle='#ff6b4a';ctx.lineWidth=2;ctx.strokeRect(Math.max(G,x0)-3,y+1,Math.max(8,x1-Math.max(G,x0))+6,ROW-2);}
+        // label
+        let lx=(e.ty==='E'?x0+8:Math.max(x0,G)+5);const bold=e.lv===1||e.ty==='P'||band.era;
+        if(lx<G+2)lx=G+4;ctx.font=(bold?'600 ':'')+'12px "IBM Plex Sans",system-ui,sans-serif';ctx.textBaseline='middle';
+        if(e.pe&&!band.era){ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(lx+3,y+ROW/2,3,0,7);ctx.stroke();lx+=10;}
+        ctx.fillStyle=band.era?css.ink:c;if(!band.era&&!dark)ctx.fillStyle=c;
+        const room=band.era?Math.max(0,x1-lx-4):99999;if(room>14||!band.era){let t=e.ti;if(band.era&&tw(t,true)>room){while(t.length>3&&tw(t+'…',true)>room)t=t.slice(0,-1);t+='…';}ctx.fillText(t,lx,y+ROW/2+1);}
+        const hw=Math.max(x1,lx+tw(e.ti,bold))-Math.min(x0,lx)+6;hits.push([Math.min(x0,lx)-5,y,band.era?Math.max(4,x1-x0):hw,ROW,e]);ctx.globalAlpha=1;}
+    }}
+  ctx.restore();
+  // gutter
+  ctx.fillStyle=css.gut;ctx.fillRect(0,TOP,G,H-TOP);ctx.fillStyle=css.line;ctx.fillRect(G-1,TOP,1,H-TOP);
+  ctx.save();ctx.beginPath();ctx.rect(0,TOP,G,H-TOP);ctx.clip();
+  for(const b of blocks){if(b.head){const by=TOP+b.y-sy;if(by>H||by+b.h<TOP)continue;ctx.fillStyle=dark?'#0b2a30':'#0e3b43';ctx.fillRect(0,by,G,b.h);ctx.fillStyle='#f4fbfb';ctx.font='600 12px "IBM Plex Sans",system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(b.head.toUpperCase(),12,by+b.h/2+1);continue;}
+    const top=TOP+b.y-sy,bot=top+b.h;if(top>H||bot<TOP)continue;
+    ctx.fillStyle=css.line;ctx.fillRect(0,bot+2,G,1);
+    const ly=Math.max(top+3,Math.min(TOP+4,bot-30));
+    ctx.fillStyle=css.ink;ctx.font='600 13px "IBM Plex Sans",system-ui,sans-serif';ctx.textBaseline='top';
+    const words=b.name.split(' ');let line='',yy=ly;for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>G-20&&line){ctx.fillText(line,10,yy);yy+=16;line=w;}else line=t;}ctx.fillText(line,10,yy);
+    ctx.font='12px "IBM Plex Sans",system-ui,sans-serif';ctx.fillStyle=css.mute;
+    for(const band of b.bands){const yb=TOP+band.y-sy;if(band.label!=='Everything else'&&yb>yy+14&&yb<H)ctx.fillText(band.label,10,yb+3);}}
+  ctx.restore();
+  // axis + world eras
+  ctx.fillStyle=css.bg;ctx.fillRect(0,0,W,TOP);ctx.fillStyle=css.line;ctx.fillRect(0,AX-1,W,1);
+  ctx.font='600 12px "IBM Plex Sans",system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillStyle=css.ink;
+  for(const [y,x] of tk){ctx.fillRect(Math.round(x),AX-7,1,6);ctx.fillText(fmt(y),x+3,AX/2);}
+  ctx.fillStyle='#ff6b4a';for(let i=1;i<ZONES.length;i++){const x=X(UZ[i]);if(x>G&&x<W)ctx.fillRect(Math.round(x)-1,AX-10,2,9);}
+  ctx.fillStyle=css.mute;ctx.font='12px "IBM Plex Sans",system-ui,sans-serif';ctx.fillText(G>120?'Years':'',10,AX/2);
+  for(let i=0;i<RIB.length;i++){const e=RIB[i];const x0=Math.max(G,X(U(e.s))),x1=Math.min(W,X(U(e.e)));if(x1<=x0)continue;ctx.fillStyle=i%2?'#1d5560':'#0e3b43';ctx.fillRect(x0,AX,x1-x0,RIBH);
+    ctx.fillStyle='#f4fbfb';ctx.font='600 12px "IBM Plex Sans",system-ui,sans-serif';let t=e.ti;const room=x1-x0-8;if(room>20){while(t.length>3&&tw(t,true)>room)t=t.slice(0,-1);ctx.fillText(t,x0+4,AX+RIBH/2+1);}hits.push([x0,AX,x1-x0,RIBH,e]);}
+  ctx.fillStyle=dark?'#0b2a30':'#0e3b43';ctx.fillRect(0,AX,G,RIBH);ctx.fillStyle='#f4fbfb';ctx.fillText('World eras',10,AX+RIBH/2+1);
+  // scrollbar hint
+  if(content>H-TOP){const th=Math.max(30,(H-TOP)*(H-TOP)/(content+40)),ty=TOP+(H-TOP-th)*sy/Math.max(1,content+40-(H-TOP));ctx.fillStyle=dark?'rgba(255,255,255,.25)':'rgba(0,0,0,.22)';ctx.fillRect(W-6,ty,4,th);}
+}
+function drawLoading(msg){if(!W)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=css.bg||'#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle=css.ink||'#000';ctx.font='16px "IBM Plex Sans",system-ui,sans-serif';ctx.fillText(msg||'Loading entries…',24,48);}
+
+function resize(){const r=wrap.getBoundingClientRect();W=r.width;H=r.height;dpr=window.devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);G=W<600?104:W<900?140:176;draw();if(pend){const e=pend;pend=null;layout();const y=layoutY.get(e);if(y!==undefined)sy=y-(H-TOP)/3;draw();}}
+const ro=new ResizeObserver(resize);ro.observe(wrap);
+
+// ---- interaction ----
+const hitAt=(x,y)=>{for(let i=hits.length-1;i>=0;i--){const [hx,hy,hw,hh,e]=hits[i];if(x>=hx&&x<=hx+hw&&y>=hy&&y<=hy+hh)return e;}return null;};
+const pts=new Map();let dragged=false,pinch=null,last=null;
+wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});dragged=false;last={x:e.offsetX,y:e.offsetY};
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),v0,v1,mx:(a.x+b.x)/2};}wrap.classList.add('drag');});
+wrap.addEventListener('pointermove',e=>{const p={x:e.offsetX,y:e.offsetY};
+  if(pts.has(e.pointerId)){pts.set(e.pointerId,p);
+    if(pts.size===2&&pinch){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const f=pinch.d/Math.max(10,d);const u=pinch.v0+(pinch.mx-G)/(W-G)*(pinch.v1-pinch.v0);let n0=u-(u-pinch.v0)*f,n1=u+(pinch.v1-u)*f;if(n1-n0>=3&&n1-n0<=UMAX){v0=Math.max(0,n0);v1=Math.min(UMAX,n1);}dragged=true;draw();return;}
+    const dx=p.x-last.x,dy=p.y-last.y;if(Math.abs(dx)+Math.abs(dy)>3)dragged=true;
+    if(dragged){const du=dx/(W-G)*(v1-v0);let n0=v0-du,n1=v1-du;if(n0<0){n1-=n0;n0=0;}if(n1>UMAX){n0-=n1-UMAX;n1=UMAX;}v0=n0;v1=n1;sy-=dy;last=p;tip.style.display='none';draw();}return;}
+  const h=hitAt(p.x,p.y);wrap.style.cursor=h?'pointer':'';if(h){tip.textContent=h.ti+' · '+span(h);tip.style.display='block';const tx=Math.min(p.x+14,W-290);tip.style.left=tx+'px';tip.style.top=(p.y+18)+'px';}else tip.style.display='none';});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;wrap.classList.remove('drag');if(!dragged&&pts.size===0){const h=hitAt(e.offsetX,e.offsetY);if(h)show(h);}};
+wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);pinch=null;});
+wrap.addEventListener('pointerleave',()=>{tip.style.display='none';});
+wrap.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){zoomAt(Math.exp(e.deltaY*.01),e.offsetX);return;}
+  if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){const d=(e.shiftKey?e.deltaY:e.deltaX)/(W-G)*(v1-v0);let n0=v0+d,n1=v1+d;if(n0<0){n1-=n0;n0=0;}if(n1>UMAX){n0-=n1-UMAX;n1=UMAX;}v0=n0;v1=n1;}else sy+=e.deltaY;draw();},{passive:false});
+wrap.addEventListener('dblclick',e=>zoomAt(.4,e.offsetX));
+wrap.addEventListener('keydown',e=>{const k=e.key,d=(v1-v0)*.15;if(k==='ArrowLeft'){v0=Math.max(0,v0-d);v1=v0+(v1-v0);}else if(k==='ArrowRight'){const w=v1-v0;v1=Math.min(UMAX,v1+d);v0=v1-w;}else if(k==='ArrowDown')sy+=60;else if(k==='ArrowUp')sy-=60;else if(k==='+'||k==='=')return zoomAt(.6,(W+G)/2);else if(k==='-')return zoomAt(1.6,(W+G)/2);else return;e.preventDefault();draw();});
+
+// ---- details ----
+const wiki=e=>e.wk?'https://en.wikipedia.org/wiki/'+encodeURIComponent(e.wk.replace(/ /g,'_')):'https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(e.ti);
+function show(e){sel=e;const d=$('dbody');d.textContent='';
+  const add=(tag,txt,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=txt;d.appendChild(n);return n;};
+  add('div',span(e),'when');add('h2',e.ti);
+  add('div',[RN[e.r],TN[e.t],TYPE[e.ty]+(e.fx==='era'?' (era)':e.fx==='rul'||e.fx==='gov'?' (ruler or leader)':''),e.lv===1?'Key turning point':e.lv===3?'Detail':'Standard entry'].join(' · '),'meta');
+  if(e.d)add('p',e.d);
+  const tags=document.createElement('div');[...e.pp,...e.na].forEach(t=>{const s=document.createElement('span');s.className='tag';s.textContent=t;tags.appendChild(s);});if(e.pp.length||e.na.length)d.appendChild(tags);
+  const a=add('a',e.wk?'Read on Wikipedia →':'Search Wikipedia →');a.href=wiki(e);a.target='_blank';a.rel='noopener';
+  $('det').hidden=false;requestAnimationFrame(resize);}
+$('close').onclick=()=>{$('det').hidden=true;sel=null;requestAnimationFrame(resize);};
+
+// ---- search ----
+const q=$('q'),res=$('res');let found=[],act=-1;
+const focusOn=e=>{res.innerHTML='';q.blur();
+  if(!vis(e)&&e.fx!=='era'){st.lvl=3;if(!hlOn())st.pp='';st.off.delete(TG[e.t]);st.coff.delete(RC[e.r]);sync();save();}
+  const a=U(e.s),b=U(e.e+1);const w=Math.max(6,(b-a)*3,Math.min(60,(v1-v0)));v0=Math.max(0,(a+b)/2-w/2);v1=Math.min(UMAX,v0+w);
+  flash=e;pend=e;show(e);setTimeout(()=>{flash=null;draw();},2500);};
+q.addEventListener('input',()=>{const s=q.value.trim().toLowerCase();act=-1;if(s.length<2){res.innerHTML='';return;}
+  found=[];for(const e of ITEMS){if(e.lt.includes(s)){found.push(e);if(found.length>=40)break;}}
+  if(found.length<40)for(const e of ITEMS){if(!e.lt.includes(s)&&e.d.toLowerCase().includes(s)){found.push(e);if(found.length>=40)break;}}
+  res.innerHTML=found.length?found.map((e,i)=>`<li role="option" data-i="${i}">${esc(e.ti)}<small>${esc(span(e)+' · '+RN[e.r])}</small></li>`).join(''):'<li>No matches</li>';});
+q.addEventListener('keydown',e=>{const li=[...res.querySelectorAll('li[data-i]')];if(!li.length)return;if(e.key==='ArrowDown'){act=Math.min(li.length-1,act+1);}else if(e.key==='ArrowUp'){act=Math.max(0,act-1);}else if(e.key==='Enter'){focusOn(found[Math.max(0,act)]);return;}else if(e.key==='Escape'){res.innerHTML='';return;}else return;e.preventDefault();li.forEach((n,i)=>n.classList.toggle('on',i===act));li[act].scrollIntoView({block:'nearest'});});
+res.onclick=e=>{const l=e.target.closest('li[data-i]');if(l)focusOn(found[+l.dataset.i]);};
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- load ----
+async function load(){theme();
+  const r=await fetch('data.json');const reader=r.body.getReader();let got=0,chunks=[];
+  for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;$('count').textContent='Loading… '+(got/1e6).toFixed(1)+' MB';drawLoading('Loading entries… '+(got/1e6).toFixed(1)+' MB');}
+  const txt=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+  const rows=JSON.parse(txt);const PP=new Set();
+  for(const [r,s,e,ap,ty,t,lv,ti,d,wk,pe,th,fx,nt] of rows){const na=nt?nt.split(';'):[];const pp=[...(pe?pe.split(';'):[]),...(th?th.split(';'):[])];pp.forEach(x=>PP.add(x));
+    const o={r,s,e,ap,ty,t,lv,ti,d,wk,pp,na,fx,lt:ti.toLowerCase(),pe:!!pe};if(fx==='rib')RIB.push(o);else ITEMS.push(o);}
+  RIB.sort((a,b)=>a.s-b.s);
+  const groups={'Peoples':[],'Indigenous peoples':[],'Themes':[]};const THEMES=new Set(["Women's history",'LGBTQ+ history','Civil rights & anti-racism','Slavery & abolition','Migration & diaspora','Labour & work','Disability','Childhood & family']);
+  [...PP].sort().forEach(p=>(p.startsWith('Indigenous')?groups['Indigenous peoples']:THEMES.has(p)?groups.Themes:groups.Peoples).push(p));
+  const opt=(v,l)=>`<option value="${esc(v)}">${esc(l)}</option>`;
+  const nat=['England','Northern Ireland','Scotland','Wales'].map(n=>opt('n:'+n,n)).join('');
+  const top=`<optgroup label="Topics">${META.groups.map((g,i)=>opt('g:'+i,g)).join('')}</optgroup>`;
+  const G2={'Themes':groups.Themes,'Peoples':groups.Peoples,'Indigenous peoples':groups['Indigenous peoples']};
+  $('pp').innerHTML=opt('','Everything')+top+Object.entries(G2).map(([g,l])=>`<optgroup label="${g}">${l.map(p=>opt('p:'+p,p.replace('Indigenous peoples – ',''))).join('')}</optgroup>`).join('')+`<optgroup label="Nations within the UK">${nat}</optgroup>`;
+  if(st.pp&&![...$('pp').options].some(o=>o.value===st.pp))st.pp='';
+  sync();
+  // open mid-use: the last 500 years
+  v0=U(1500);v1=UMAX;resize();
+  document.fonts&&document.fonts.ready.then(()=>{wcache.clear();draw();});}
+load().catch(err=>{drawLoading('Could not load the timeline data.');$('count').textContent='Could not load data';});
+}
+</script>
+</body>
+</html>
